@@ -10,9 +10,11 @@ image/png=dev.tensaku.Tensaku.desktop
 application/vnd.openxmlformats-officedocument.wordprocessingml.document=onlyoffice-desktopeditors.desktop
 image/jpeg=dev.tensaku.Tensaku.desktop
 text/markdown=nvim.desktop
+x-scheme-handler/t3code=com.t3tools.T3Code.desktop
 
 [Added Associations]
 image/png=dev.tensaku.Tensaku.desktop;
 application/vnd.openxmlformats-officedocument.wordprocessingml.document=onlyoffice-desktopeditors.desktop;
 image/jpeg=dev.tensaku.Tensaku.desktop;
 text/markdown=nvim.desktop;
+x-scheme-handler/t3code=com.t3tools.T3Code.desktop;

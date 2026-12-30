@@ -70,7 +70,7 @@ o.bind("SUPER + SHIFT + A", "Swap window to the left", hl.dsp.window.swap({ dire
 o.bind("SUPER + SHIFT + D", "Swap window to the right", hl.dsp.window.swap({ direction = "r" }))
 
 -- Scroll Overview
-o.rebind("SUPER + TAB", "Scroll Overview", { panel = "tugeru.scroll-overview" }, { dont_inhibit = true })
+o.rebind("SUPER + TAB", "Scroll Overview (branch build)", [=['/run/media/tuge/SSD Drive/projects/omarchy-scroll-overview/run-overview' --toggle]=], { dont_inhibit = true })
 
 -- Preamp system audio equalizer window
 o.bind("SUPER + ALT + E", "preamp", { launch = "preamp" })

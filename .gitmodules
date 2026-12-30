@@ -7,3 +7,9 @@
 [submodule "outpost"]
 	path = config/omarchy/themes/outpost
 	url = https://github.com/simoz/omarchy-outpost-theme
+[submodule "c-b-r-p-n-k-d"]
+	path = config/omarchy/themes/c-b-r-p-n-k-d
+	url = https://github.com/OldJobobo/omarchy-c-b-r-p-n-k-d-theme
+[submodule "city-783"]
+	path = config/omarchy/themes/city-783
+	url = https://github.com/OldJobobo/omarchy-city-783-theme

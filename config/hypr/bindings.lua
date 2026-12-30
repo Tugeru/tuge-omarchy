@@ -71,3 +71,6 @@ o.bind("SUPER + SHIFT + D", "Swap window to the right", hl.dsp.window.swap({ dir
 
 -- Scroll Overview
 o.rebind("SUPER + TAB", "Scroll Overview", { panel = "tugeru.scroll-overview" }, { dont_inhibit = true })
+
+-- Preamp system audio equalizer window
+o.bind("SUPER + ALT + E", "preamp", { launch = "preamp" })

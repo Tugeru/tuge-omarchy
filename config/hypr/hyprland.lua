@@ -50,4 +50,9 @@ for _, flatpak_dir in ipairs({
   end
 end
 hl.env("XDG_DATA_DIRS", data_dirs)
-pcall(require, "/home/tuge/.config/hypr/openwhispr-binds.lua")
+
+local config_home = os.getenv("XDG_CONFIG_HOME")
+if not config_home or config_home == "" then
+  config_home = (os.getenv("HOME") or "") .. "/.config"
+end
+pcall(dofile, config_home .. "/hypr/openwhispr-binds.lua")

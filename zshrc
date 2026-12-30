@@ -39,7 +39,9 @@ ZSH_THEME="powerlevel10k/powerlevel10k"
 
 plugins=(git)
 
-source "$ZSH/oh-my-zsh.sh"
+if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
+  source "$ZSH/oh-my-zsh.sh"
+fi
 
 # Completion menu behavior. Oh My Zsh provides compinit; these options only
 # change how its existing completion system behaves.
@@ -48,10 +50,14 @@ setopt AUTO_MENU
 setopt COMPLETE_IN_WORD
 
 # Fish-like history suggestions.
-source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+if [[ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
+  source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+fi
 
 # Highlight commands as they are typed. Keep this plugin last.
-source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+if [[ -r /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
+  source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+fi
 
 # Powerlevel10k: run `p10k configure` to launch the setup wizard.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh

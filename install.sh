@@ -7,7 +7,8 @@ Usage: ./install.sh [--dry-run|-n]
 
 Link repository-managed configuration into ~/.config and ~/.zshrc.
 
-The installer also ensures the zsh completion packages are installed.
+The installer also ensures the zsh completion packages are installed and
+bootstraps Oh My Zsh + Powerlevel10k (pinned) if they are missing.
 
 If Ardia is installed, select the Omarchy palette and enable its systemd
 user watcher. Sidebar syncing requires Ardia's in-app CLI.
@@ -62,7 +63,6 @@ managed_paths=(
   'tmux'
   'opencode'
   'herdr'
-  'starship.toml'
   'mimeapps.list'
   'xdg-terminals.list'
 )
@@ -76,6 +76,7 @@ required_packages=(
 # Entries use source-relative-path:home-relative-target-path.
 home_managed_paths=(
   'zshrc:.zshrc'
+  'p10k.zsh:.p10k.zsh'
 )
 
 printf 'Repository: %s\n' "$repo_root"
@@ -108,6 +109,47 @@ else
   printf '[packages] ensuring zsh completion packages are installed\n'
   omarchy pkg add "${required_packages[@]}"
 fi
+
+# Clone Oh My Zsh and Powerlevel10k only when absent; existing clones (and
+# their update state) are left untouched. Powerlevel10k fetches/builds its
+# gitstatusd helper itself on first prompt, so a fresh clone only needs
+# network access on first shell launch.
+ensure_shell_frameworks() {
+  local omz_dir="$HOME/.oh-my-zsh"
+  local p10k_dir="$omz_dir/custom/themes/powerlevel10k"
+
+  if [[ -f "$omz_dir/oh-my-zsh.sh" ]]; then
+    printf '[skip]  %s already present\n' "$omz_dir"
+  else
+    printf '[clone] git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git %s\n' "$omz_dir"
+    if ((dry_run == 0)); then
+      git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$omz_dir"
+    fi
+  fi
+
+  if [[ -f "$p10k_dir/powerlevel10k.zsh-theme" ]]; then
+    printf '[skip]  %s already present\n' "$p10k_dir"
+  else
+    printf '[clone] git clone https://github.com/romkatv/powerlevel10k.git %s (checkout v1.21.0)\n' "$p10k_dir"
+    if ((dry_run == 0)); then
+      mkdir -p -- "$(dirname -- "$p10k_dir")"
+      git clone https://github.com/romkatv/powerlevel10k.git "$p10k_dir"
+      git -C "$p10k_dir" checkout --quiet v1.21.0
+    fi
+  fi
+
+  # Powerlevel10k's configured icons are Nerd Font glyphs; warn, never fail.
+  # (Capture first: grep -q would SIGPIPE fc-list under pipefail.)
+  if command -v fc-list >/dev/null 2>&1; then
+    local font_list
+    font_list=$(fc-list 2>/dev/null || true)
+    if [[ "$font_list" != *[Nn]erd* ]]; then
+      printf '[warn]  no Nerd Font found; prompt icons may render as boxes (install e.g. ttf-jetbrains-mono-nerd-basic)\n' >&2
+    fi
+  fi
+}
+
+ensure_shell_frameworks
 
 link_managed_path() {
   local source="$1"

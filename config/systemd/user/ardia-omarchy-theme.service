@@ -1,0 +1,6 @@
+[Unit]
+Description=Apply Omarchy background to Ardia profiles
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/omarchy/hooks/theme-set.d/20-ardia-theme --apply-profiles

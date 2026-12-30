@@ -1,0 +1,77 @@
+#!/bin/bash
+set -euo pipefail
+
+themes_dir="${ARDIA_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/ardia/themes"
+theme_file="$themes_dir/omarchy.json"
+
+if [[ ${1:-} == --apply-profiles ]]; then
+  [[ -S ${XDG_DATA_HOME:-$HOME/.local/share}/ardia-gpui/ArdiaControl.sock && -f $theme_file ]] || exit 0
+  cli="$HOME/.local/bin/ardia"
+  # Ardia's in-app CLI is separate from the packaged browser launcher.
+  [[ -x $cli ]] || exit 0
+  theme=$(jq -ce '
+    def channel($offset): (.[$offset:($offset + 2)] | ascii_downcase |
+      explode | map(if . < 58 then . - 48 else . - 87 end) |
+      (.[0] * 16 + .[1]) / 255);
+    .dark.surface as $background | $background |
+    {stops: [{color: {r: channel(1), g: channel(3), b: channel(5), a: 1}, x: 0.5, y: 0.5}],
+     intensity: 1, grain: 0, texture: "grain", translucency: 1, mode: "auto"}
+  ' "$theme_file")
+  profiles=$("$cli" call profiles.list --timeout 3 --json)
+  profile_ids=$(jq -r --argjson theme "$theme" '.[] | select(.theme != $theme) | .id' <<<"$profiles")
+  if [[ -n $profile_ids ]]; then
+    while IFS= read -r profile_id; do
+      "$cli" call profiles.setLook --timeout 3 --json \
+        -p "profile=$profile_id" -p "theme:=$theme" >/dev/null
+    done <<<"$profile_ids"
+  fi
+  exit 0
+fi
+
+if ! command -v ardia >/dev/null 2>&1 && [[ ! -x "$HOME/.local/bin/ardia" ]]; then
+  exit 0
+fi
+
+mkdir -p -- "$themes_dir"
+
+# Theme events can overlap. Read the current palette after taking the lock.
+exec 9>"$themes_dir/.omarchy.lock"
+flock 9
+
+temp_file=$(mktemp "$themes_dir/.omarchy.XXXXXX")
+trap 'rm -f -- "$temp_file"' EXIT
+
+omarchy theme color --all | jq -Rne '
+  def color: strings | select(test("^#[0-9a-fA-F]{6}$"));
+  ([inputs] | map(select(length > 0) | split("\t") |
+    {key: .[0], value: .[1]}) | from_entries) as $palette
+  | ($palette.background | color) as $background
+  | ($palette.foreground | color) as $foreground
+  | (($palette.accent | color) // $foreground) as $accent
+  | (($palette.lighter_background | color) // $background) as $raised
+  | (($palette.active_tab_background | color) // $raised) as $selected
+  | {
+      surface: $background,
+      panel: $background,
+      popoverFill: $raised,
+      tooltipFill: $raised,
+      urlPill: $raised,
+      ntpBarSolid: $raised,
+      ink: $foreground,
+      textPrimary: $foreground,
+      textTab: $foreground,
+      textSecondary: (($palette.dark_foreground | color) // $foreground),
+      accent: $accent,
+      formAccent: $accent,
+      tabSelected: $selected,
+      tabSelectedText: $foreground,
+      rowSelected: $selected,
+      commandBarSelected: $selected,
+      commandBarHover: $raised
+    }
+  | {light: ., dark: .}
+' >"$temp_file"
+
+if ! cmp -s -- "$temp_file" "$theme_file"; then
+  mv -fT -- "$temp_file" "$theme_file"
+fi

@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Omarchy palette changes and Ardia startup
+
+[Path]
+PathChanged=%E/ardia/themes/omarchy.json
+PathChanged=%D/ardia-gpui/ArdiaControl.sock
+
+[Install]
+WantedBy=default.target

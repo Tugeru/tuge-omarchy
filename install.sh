@@ -8,7 +8,9 @@ Usage: ./install.sh [--dry-run|-n]
 Link repository-managed configuration into ~/.config and ~/.zshrc.
 
 The installer also ensures the zsh completion packages are installed and
-bootstraps Oh My Zsh + Powerlevel10k (pinned) if they are missing.
+bootstraps Oh My Zsh + Powerlevel10k (pinned) if they are missing. Shell
+plugins listed in plugins.txt are installed (latest main) if absent, then
+enabled with their placement and settings.
 
 If Ardia is installed, select the Omarchy palette and enable its systemd
 user watcher. Sidebar syncing requires Ardia's in-app CLI.
@@ -244,6 +246,103 @@ for mapping in "${home_managed_paths[@]}"; do
   IFS=: read -r source_rel target_rel <<<"$mapping"
   link_managed_path "$repo_root/$source_rel" "$HOME/$target_rel" "home/$target_rel"
 done
+
+# `omarchy plugin enable` / `omarchy bar set` talk to the running shell over
+# IPC, so they fail when no shell is up (TTY/SSH first install). Fall back to
+# editing shell.json layout directly, in the same shape the shell writes;
+# the mv replaces the shell.json symlink with a real file, exactly as the
+# shell's own writes do. Fallback setting values are always strings (the
+# current manifest only sets barMode).
+apply_enable_to_shell_json() {
+  local id="$1" placement="$2" shell_json="$config_root/omarchy/shell.json" tmp
+  if [[ ! -f "$shell_json" ]] || ! command -v jq >/dev/null 2>&1; then
+    printf '[warn]  cannot record %s in %s; re-run inside a graphical session\n' "$id" "$shell_json" >&2
+    return 0
+  fi
+  tmp=$(mktemp "$config_root/omarchy/.shell.json.XXXXXX")
+  if [[ "$placement" == "overlay" ]]; then
+    jq --arg id "$id" '(.plugins //= []) | if any(.plugins[]?; .id == $id) then . else .plugins += [{id: $id}] end' "$shell_json" >"$tmp"
+  else
+    jq --arg id "$id" --arg section "$placement" '(.bar.layout //= {}) | (.bar.layout[$section] //= []) | (.bar.layout |= map_values(map(select(.id != $id)))) | .bar.layout[$section] += [{id: $id}]' "$shell_json" >"$tmp"
+  fi
+  chmod 600 -- "$tmp"
+  mv -- "$tmp" "$shell_json"
+  printf '[warn]  shell not running; recorded %s in %s directly (applies on next shell start)\n' "$id" "$shell_json" >&2
+}
+
+apply_setting_to_shell_json() {
+  local id="$1" key="$2" value="$3" shell_json="$config_root/omarchy/shell.json" tmp
+  if [[ ! -f "$shell_json" ]] || ! command -v jq >/dev/null 2>&1; then
+    printf '[warn]  cannot record %s %s=%s in %s; re-run inside a graphical session\n' "$id" "$key" "$value" "$shell_json" >&2
+    return 0
+  fi
+  tmp=$(mktemp "$config_root/omarchy/.shell.json.XXXXXX")
+  jq --arg id "$id" --arg k "$key" --arg v "$value" '(.bar.layout //= {}) | .bar.layout |= map_values(map(if .id == $id then . + {($k): $v} else . end))' "$shell_json" >"$tmp"
+  chmod 600 -- "$tmp"
+  mv -- "$tmp" "$shell_json"
+}
+
+# Installs (latest main) and enables the shell plugins in plugins.txt. Runs
+# after linking so the enablement lands in the linked shell.json layout;
+# existing clones are left untouched and never auto-updated (use
+# `omarchy plugin update` manually).
+ensure_shell_plugins() {
+  local manifest="$repo_root/plugins.txt"
+  local id url placement settings plugin_dir pair key value rest
+
+  while IFS=$'\t' read -r id url placement settings || [[ -n "${id:-}" ]]; do
+    [[ -z "${id:-}" || "$id" == \#* ]] && continue
+
+    plugin_dir="$HOME/.config/omarchy/plugins/$id"
+    if [[ -f "$plugin_dir/manifest.json" ]]; then
+      printf '[skip]  plugin %s already present\n' "$id"
+    else
+      printf '[plugin] omarchy plugin add %s\n' "$url"
+      if ((dry_run == 0)); then
+        # `plugin add` IPCs a rescan to the running shell and exits non-zero
+        # when none is up, even though the clone succeeded. Tolerate that.
+        if ! omarchy plugin add "$url" --yes; then
+          if [[ -f "$plugin_dir/manifest.json" ]]; then
+            printf '[warn]  plugin add for %s reported an error (shell not running?) but the plugin is cloned; continuing\n' "$id" >&2
+          else
+            printf 'Failed to add plugin %s from %s\n' "$id" "$url" >&2
+            exit 1
+          fi
+        fi
+      fi
+    fi
+
+    if [[ "$placement" == "overlay" ]]; then
+      printf '[enable] omarchy plugin enable %s\n' "$id"
+      if ((dry_run == 0)) && ! omarchy plugin enable "$id" >/dev/null 2>&1; then
+        apply_enable_to_shell_json "$id" "overlay"
+      fi
+    else
+      printf '[enable] omarchy plugin enable %s %s\n' "$id" "$placement"
+      if ((dry_run == 0)) && ! omarchy plugin enable "$id" "$placement" >/dev/null 2>&1; then
+        apply_enable_to_shell_json "$id" "$placement"
+      fi
+    fi
+
+    rest="${settings:-}"
+    while [[ -n "$rest" ]]; do
+      pair="${rest%%,*}"
+      if [[ "$rest" == *,* ]]; then
+        rest="${rest#*,}"
+      else
+        rest=""
+      fi
+      key="${pair%%=*}"
+      value="${pair#*=}"
+      printf '[set]    omarchy bar set %s %s %s\n' "$id" "$key" "$value"
+      if ((dry_run == 0)) && ! omarchy bar set "$id" "$key" "$value" >/dev/null 2>&1; then
+        apply_setting_to_shell_json "$id" "$key" "$value"
+      fi
+    done
+  done <"$manifest"
+}
+
+ensure_shell_plugins
 
 if ((dry_run == 1)); then
   printf 'Dry run complete. No packages, files, backups, or symlinks were changed.\n'

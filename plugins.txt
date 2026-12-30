@@ -1,0 +1,6 @@
+# Shell plugins, one per line: id<TAB>git-url<TAB>placement<TAB>settings(k=v,...)
+# Placement is a bar section (left/right/...) or "overlay". Latest main at
+# install time is used; existing clones are never auto-updated.
+harshith.system-monitor	https://github.com/Harshith292002/omarchy-system-monitor.git	left	barMode=Both
+io.github.momostifler96.omarchy-cleaner	https://github.com/momostifler96/omarchy-cleaner.git	left
+tugeru.scroll-overview	https://github.com/Tugeru/omarchy-scroll-overview.git	overlay
